@@ -1,0 +1,69 @@
+name: Build Windows x64
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "CMake configuration"
+        type: choice
+        default: Release
+        options:
+          - Release
+          - Debug
+  push:
+    branches:
+      - update/tdesktop-7.4.7
+    tags:
+      - "ayu-*"
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64
+    # Windows Server 2022 ships Visual Studio 2022 (v143 toolset), which is
+    # what run_cmake.py selects by default on Windows.
+    runs-on: windows-2022
+    timeout-minutes: 600
+    env:
+      TDESKTOP_API_ID: "2040"
+      TDESKTOP_API_HASH: "b18441a1ff607e10a989891a5462e627"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Restore dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: win64-deps-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/qt_version.py', 'Telegram/build/qt_version.py') }}
+          restore-keys: |
+            win64-deps-
+
+      - name: Build AyuGram
+        shell: powershell
+        run: |
+          .\scripts\ci\build-windows.ps1 `
+            -ApiId "$env:TDESKTOP_API_ID" `
+            -ApiHash "$env:TDESKTOP_API_HASH" `
+            -Configuration "${{ github.event.inputs.configuration || 'Release' }}"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-win64-${{ github.sha }}
+          path: out/${{ github.event.inputs.configuration || 'Release' }}/AyuGram.exe
+          if-no-files-found: error
+          retention-days: 14

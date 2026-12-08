@@ -6,6 +6,7 @@
 - [Clone source code and prepare libraries](#clone-source-code-and-prepare-libraries)
 - [Build the project](#build-the-project)
 - [Troubleshooting](#troubleshooting)
+- [Building the Telegram Desktop 7.4.x update](#building-the-telegram-desktop-74x-update)
 
 ## Prepare folder
 
@@ -70,13 +71,13 @@ From the `tdesktop` folder, run the following command in PowerShell:
 ```powershell
 @'
 diff --git a/options_win.cmake b/options_win.cmake
-index dd86342..857d5b7 100644
+index dd86342..857d5b3 100644
 --- a/options_win.cmake
 +++ b/options_win.cmake
 @@ -34,2 +34,3 @@ if (MSVC)
          /MP     # Enable multi process build.
 +        /FS
-         /EHsc   # Catch C++ exceptions only, extern C functions never throw a C++ exception.
+         /EHSc   # Catch C++ exceptions only, extern C functions never throw a C++ exception.
 diff --git a/variables.cmake b/variables.cmake
 index a1e77b7..9f816cb 100644
 --- a/variables.cmake
@@ -90,3 +91,32 @@ index a1e77b7..9f816cb 100644
  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "")
 '@ | git -C cmake apply -
 ```
+
+## Building the Telegram Desktop 7.4.x update
+
+The `update/tdesktop-7.4.7` branch rebases AyuGram on top of Telegram
+Desktop 7.4.7. Two of AyuGram's forked submodules (`codegen` and `lib_ui`)
+are tracked at their upstream `desktop-app` commits and the AyuGram changes
+are stored as patches in `scripts/ayu-submodule-patches/`. This is because
+those forks cannot be moved to the newer upstream commits without push
+access to the fork repositories.
+
+Always apply the patches after cloning or updating submodules and before
+configuring:
+
+    python scripts\apply-ayu-submodule-patches.py
+
+The script is idempotent and reports `already applied` when nothing is left
+to do. Without this step the build fails because `lib_ui` is missing
+`ayu/ayu_ui_settings.*` and `codegen` does not know about `ayu_` language
+keys.
+
+A ready-to-use CI build is available in
+`.github/workflows/build-windows.yml`; the same steps can be reproduced
+locally with:
+
+    powershell -ExecutionPolicy Bypass -File scripts\ci\build-windows.ps1
+
+The script finds Visual Studio with `vswhere`, prefers the 14.44 toolset
+when present, prepares the third-party libraries, configures CMake, and
+produces `out\Release\AyuGram.exe`.
