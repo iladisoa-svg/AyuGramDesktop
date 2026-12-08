@@ -108,6 +108,6 @@ inline const QString &cDataFile() {
 }
 
 inline const QRegularExpression &cRussianLetters() {
-	static QRegularExpression regexp(QString::fromUtf8("[а-яА-ЯёЁ]"));
+	static QRegularExpression regexp(QString::fromUtf8("[Ð°-ÑÐ-Ð¯Ñ‘Ð]"));
 	return regexp;
 }
