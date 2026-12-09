@@ -1,8 +1,9 @@
 # Set the default behavior, in case people don't have core.autocrlf set.
 * text=auto
 
-# Ensure diffs have LF endings
+# Ensure diffs and build-time patches have LF endings on every OS
 *.diff text eol=lf
+*.patch text eol=lf
 *.bat text eol=crlf
 tools/rules/laws/fixtures/**/*.cpp -text whitespace=cr-at-eol
 tools/rules/laws/fixtures/closer-mixed-indent/*.cpp whitespace=cr-at-eol,-space-before-tab
