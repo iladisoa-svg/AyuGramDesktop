@@ -8,12 +8,14 @@
 #   -ApiId / -ApiHash  Telegram API credentials compiled into the app.
 #   -Configuration     CMake configuration to build (Release by default).
 #   -SkipPrepare       Reuse the existing Libraries/ThirdParty folders.
+#   -PrepareOnly       Only download/build Libraries/ThirdParty, do not configure.
 
 param(
     [string]$ApiId = "2040",
     [string]$ApiHash = "b18441a1ff607e10a989891a5462e627",
     [string]$Configuration = "Release",
-    [switch]$SkipPrepare
+    [switch]$SkipPrepare,
+    [switch]$PrepareOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -92,6 +94,11 @@ try {
             "Preparing third-party libraries"
     } else {
         Write-Host "[skip] Third-party library preparation"
+    }
+
+    if ($PrepareOnly) {
+        Write-Host "[ok] Third-party libraries are ready"
+        return
     }
 
     # 4. Configure CMake.

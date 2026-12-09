@@ -1961,8 +1961,14 @@ version: 3
     git checkout """ + tlottieRevision + """
 """)
 
+# wallet-engine pins serde to an exact crates.io version. When that version is
+# yanked (serde 1.0.229 was, after 1.0.230 shipped) Cargo refuses to resolve it
+# and tdesktop_rust cannot be built at all. The upstream patch keeps the exact
+# pin, so the helper below relaxes it to a caret requirement in the checkout
+# right after the patch is applied. Bump the version here so a cache made
+# before the fix does not skip this stage.
 stage('wallet-engine', """
-version: 3
+version: 4
 depends:patches/wallet-engine.patch
 win:
     SET "GIT_LFS_SKIP_SMUDGE=1"
@@ -1973,6 +1979,10 @@ win_mac:
     cd wallet-engine
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
+win:
+    python "%ROOT_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py"
+mac:
+    python3 "$ROOT_DIR/Telegram/build/prepare/wallet_engine_serde.py"
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
@@ -1990,8 +2000,11 @@ win_mac:
 # revisions ride in the version for that, and the counter in front of them
 # flushes a cache whose generated source the CI prune had already deleted.
 # The wallet-engine patch rewrites those sources, so it is a dependency here.
+# The counter also flushes this stage when wallet-engine's manifest is fixed
+# up after the patch (the relaxed serde pin), because the fix lives in that
+# stage and this one never names it.
 stage('tdesktop_rust', """
-version: 3.""" + tlottieRevision + '.' + walletEngineRevision + """
+version: 4.""" + tlottieRevision + '.' + walletEngineRevision + """
 depends:patches/wallet-engine.patch
 win:
     SET "RUSTUP_HOME=%THIRDPARTY_DIR%\\rust\\rustup"

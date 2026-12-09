@@ -114,13 +114,29 @@ does not know about `ayu_` language keys, and `lib_tl` does not generate the
 
 A ready-to-use CI build is available in
 `.github/workflows/build-windows.yml`; it applies the same patches in its own
-step right after checkout. The same steps can be reproduced locally with:
+step right after checkout. The workflow keeps the expensive third-party
+libraries in a cache: it restores `Libraries` and `ThirdParty`, prepares them
+in a separate step, saves the cache right away (also when a later compile
+fails) and only then builds the application. The same steps can be reproduced
+locally with:
 
-    powershell -ExecutionPolicy Bypass -File scripts\ci\build-windows.ps1
+    powershell -ExecutionPolicy Bypass -File scripts\ci\build-windows.ps1 -PrepareOnly
+    powershell -ExecutionPolicy Bypass -File scripts\ci\build-windows.ps1 -SkipPrepare
 
 The script finds Visual Studio with `vswhere`, prefers the 14.44 toolset
 when present, prepares the third-party libraries, configures CMake, and
 produces `out\Release\AyuGram.exe`.
+
+### The yanked serde pin
+
+`wallet-engine` pins serde to an exact crates.io version, and Cargo refuses
+to resolve a version once crates.io yanks it (serde 1.0.229 was yanked when
+1.0.230 shipped), which breaks the `tdesktop_rust` stage. `prepare.py` runs
+`Telegram/build/prepare/wallet_engine_serde.py` right after the upstream
+`wallet-engine.patch`: the helper turns `=1.0.229` into `1.0.229`, so Cargo
+still requires the pinned version or newer but can pick the latest non-yanked
+1.0.x. When `wallet-engine` is repinned, the helper keeps working because it
+relaxes whatever exact serde pin it finds.
 
 A detailed report about this update (migrated features, API adaptations,
 submodule strategy, build and `tdata` safety) is in

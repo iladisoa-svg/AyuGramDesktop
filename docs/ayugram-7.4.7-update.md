@@ -127,7 +127,10 @@ build was not compiled locally. Two ways to build are prepared:
 
 - runs on `windows-2022` (VS 2022 v143 toolset, MSVC 14.44, Python 3.10)
 - applies the AyuGram submodule patches
-- caches `Libraries` and `ThirdParty`
+- restores `Libraries` and `ThirdParty` with `actions/cache/restore`, then
+  prepares them in a separate step and saves the cache with
+  `actions/cache/save` guarded by `always()`, so a compile error in the C++
+  sources no longer throws away the expensive library build
 - builds `out/Release/AyuGram.exe`
 - uploads `AyuGram-win64-<sha>` and, when produced,
   `AyuGram-updater-win64-<sha>`

@@ -55,19 +55,36 @@ jobs:
           nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
 
       - name: Restore dependency cache
-        uses: actions/cache@v4
+        id: deps-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             Libraries
             ThirdParty
-          key: win64-deps-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/win.bat', 'Telegram/build/qt_version.py') }}
+          key: win64-deps-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/win.bat', 'Telegram/build/prepare/wallet_engine_serde.py', 'Telegram/build/qt_version.py') }}
           restore-keys: |
             win64-deps-
 
-      - name: Build AyuGram
+      - name: Prepare third-party libraries
+        shell: powershell
+        run: .\scripts\ci\build-windows.ps1 -PrepareOnly
+
+      # Saved even when a later step fails, so the 35 libraries that take most
+      # of the build time survive a C++ compile error instead of being rebuilt.
+      - name: Save dependency cache
+        if: always() && !cancelled() && steps.deps-cache.outputs.cache-hit != 'true' && steps.deps-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Configure and build AyuGram
         shell: powershell
         run: |
           .\scripts\ci\build-windows.ps1 `
+            -SkipPrepare `
             -ApiId "$env:TDESKTOP_API_ID" `
             -ApiHash "$env:TDESKTOP_API_HASH" `
             -Configuration "${{ github.event.inputs.configuration || 'Release' }}"
