@@ -59,8 +59,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            Libraries
-            ThirdParty
+            ../Libraries
+            ../ThirdParty
           key: win64-deps-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/win.bat', 'Telegram/build/prepare/wallet_engine_serde.py', 'Telegram/build/qt_version.py') }}
           restore-keys: |
             win64-deps-
@@ -76,8 +76,8 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: |
-            Libraries
-            ThirdParty
+            ../Libraries
+            ../ThirdParty
           key: ${{ steps.deps-cache.outputs.cache-primary-key }}
 
       - name: Configure and build AyuGram

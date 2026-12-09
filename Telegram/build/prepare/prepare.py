@@ -1980,7 +1980,7 @@ win_mac:
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
 win:
-    python "%ROOT_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py"
+    if exist "%ROOT_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py" (python "%ROOT_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py") else (python "%ROOT_DIR%\\AyuGramDesktop\\Telegram\\build\\prepare\\wallet_engine_serde.py")
 mac:
     python3 "$ROOT_DIR/Telegram/build/prepare/wallet_engine_serde.py"
 """)
