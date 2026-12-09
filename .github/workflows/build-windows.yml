@@ -26,7 +26,7 @@ jobs:
     # Windows Server 2022 ships Visual Studio 2022 (v143 toolset), which is
     # what run_cmake.py selects by default on Windows.
     runs-on: windows-2022
-    timeout-minutes: 600
+    timeout-minutes: 350
     env:
       TDESKTOP_API_ID: "2040"
       TDESKTOP_API_HASH: "b18441a1ff607e10a989891a5462e627"
