@@ -42,13 +42,20 @@ jobs:
         with:
           python-version: "3.10"
 
+      - name: Configure NuGet sources
+        shell: cmd
+        continue-on-error: true
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
       - name: Restore dependency cache
         uses: actions/cache@v4
         with:
           path: |
             Libraries
             ThirdParty
-          key: win64-deps-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/qt_version.py', 'Telegram/build/qt_version.py') }}
+          key: win64-deps-${{ hashFiles('Telegram/build/prepare/prepare.py', 'Telegram/build/prepare/win.bat', 'Telegram/build/qt_version.py') }}
           restore-keys: |
             win64-deps-
 
@@ -66,4 +73,12 @@ jobs:
           name: AyuGram-win64-${{ github.sha }}
           path: out/${{ github.event.inputs.configuration || 'Release' }}/AyuGram.exe
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload updater
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-updater-win64-${{ github.sha }}
+          path: out/${{ github.event.inputs.configuration || 'Release' }}/Updater.exe
+          if-no-files-found: warn
           retention-days: 14

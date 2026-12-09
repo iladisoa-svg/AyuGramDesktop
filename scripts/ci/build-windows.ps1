@@ -18,7 +18,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$root = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
+$root = (Get-Item $PSCommandPath).Directory.Parent.Parent.FullName
 Push-Location $root
 
 function Fail([string]$Message) {
