@@ -120,3 +120,7 @@ locally with:
 The script finds Visual Studio with `vswhere`, prefers the 14.44 toolset
 when present, prepares the third-party libraries, configures CMake, and
 produces `out\Release\AyuGram.exe`.
+
+A detailed report about this update (migrated features, API adaptations,
+submodule strategy, build and `tdata` safety) is in
+`docs/ayugram-7.4.7-update.md`.

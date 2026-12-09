@@ -1,0 +1,207 @@
+# AyuGram Desktop 7.2.9 → Telegram Desktop 7.4.7
+
+Status report for the `update/tdesktop-7.4.7` branch.
+
+- Base: AyuGram `dev` (`0f2a31bb42`, upstream 7.2.9 = `fb2e3320`)
+- Target: upstream tag `v7.4.7` (`85d55638`)
+- Branch head: `964c7d296a` (all commits are local, not pushed)
+- Checkout used for this work: `C:\AyuGram\work\AyuGramDesktop`
+- Original AyuGram is untouched on `ayu-original-dev` / `dev`; a full
+  AyuGram-vs-7.2.9 diff backup exists outside the repository as
+  `ayu-all-changes.patch`.
+
+## What was done
+
+The update was performed as 14 consecutive `git merge --no-ff --no-commit`
+merges, one per upstream minor tag, on top of the AyuGram `dev` branch:
+
+```
+v7.3.0  v7.3.1  v7.3.2  v7.3.3  v7.3.4  v7.3.5
+v7.4.0  v7.4.1  v7.4.2  v7.4.3  v7.4.4  v7.4.5  v7.4.6  v7.4.7
+```
+
+Merging step by step (instead of once) keeps every conflict small and makes
+it possible to bisect a bad resolution later. `rerere` was enabled, so
+repeated conflict shapes are resolved consistently.
+
+Every conflict was resolved by keeping AyuGram behaviour and adapting it to
+the new upstream code; nothing that implements an AyuGram feature was
+dropped. Version and branding stay AyuGram:
+
+- `AppVersion = 7004007`, `AppVersionStr = "7.4.7"`
+- `AppId`, `AppName`, `AppFile` = `AyuGram` (unchanged)
+- `Telegram/CMakeLists.txt` still produces `AyuGram.exe` and
+  `docs/building-win.md` still documents the AyuGram build.
+
+## Preserved AyuGram features (verified)
+
+The complete AyuGram tree survived: 147 files under
+`Telegram/SourceFiles/ayu/` in both `ayu-original-dev` and the update branch
+(0 files added, 0 files deleted), 143 C++/Objective-C sources and headers,
+3 `.style` files and the bundled SQLite. The `ayugram_files` list in
+`Telegram/CMakeLists.txt` (145 entries) resolves completely, and the
+AyuGram style files are still generated through `Telegram/cmake/td_ui.cmake`.
+
+Feature areas checked one by one:
+
+- Ghost Mode (read / online / typing / story toggles, global and per-chat)
+- Anti-recall and local message history (`ayu/data`, SQLite + sqlite_orm,
+  deleted/edited message storage, "edited" markers, edits history)
+- Local Telegram Premium
+- Streamer Mode for Windows, macOS and Linux
+  (`ayu/features/streamer_mode/platform/*`)
+- Message filters (list, editor, per-dialog exclusions, regex filters)
+- Font and UI customization, theme selector, avatar corners
+- Translator (Telegram / Google / Yandex / native providers)
+- Context-menu extensions (copy ID, burn, filters, etc.)
+- AyuGram settings UI (`ayu/ui/settings/*`), every section still reachable
+- Sync / forward system, message shot, mark box, donate boxes, plugins
+- AyuGram localization: all 411 `ayu_*` keys preserved with identical values
+
+Static checks:
+
+- no conflict markers anywhere in the superproject, `codegen` or `lib_ui`
+- all `#include "ayu/..."` paths resolve (6 of them through `lib_ui`)
+- all `tr::ayu_*` / `tr::lng_*` keys used by AyuGram exist in
+  `Telegram/Resources/langs/lang.strings`
+- all `st::*` style names used by AyuGram exist in the 7.4.7 style set
+
+## Adaptations required by 7.3/7.4 API changes
+
+| Area | Upstream change | AyuGram adaptation |
+| --- | --- | --- |
+| Settings | `Settings::Type` is now `std::shared_ptr<AbstractSectionFactory>`; `settings_common_session.cpp`, `HasMenu`, `AyuFiltersId()` removed | AyuGram sections use `Section<...>::Id()`; `AyuMain` is registered through `BuildHelper` with `parentId = MainId()`; filters are reached via `AyuFiltersList::Id()` |
+| Profile actions | `DetailsFiller::makeInfo()` returns `BlockPart`, uses `Ui::VerticalBlocks` | AyuGram ID/registration blocks moved into the new `makeInfo()` / `_blocks.layout()` flow |
+| Edit peer info | `_blocks->addAbout`, `Ui::VerticalBlocks` API | AyuGram fields added through `_blocks->add(...)` / `addAbout(...)` |
+| Voice recording | `VoiceToSend` carries `videoSource` | AyuGram confirmation path sets `.video = _recordingVideo` and `.videoSource = _data.videoSource` |
+| Send files | `SendFilesBoxDescriptor` gains fields; `cancelled2` text callback | AyuGram `SendMenu::Details()` + `_sendFilesBox` / cancelled-text logic preserved in scheduled section and shortcut messages |
+| Contacts | `ContactsListController`/`SelectableContactRow` moved to `boxes/contacts_box.cpp` | AyuGram mutual-contact icon and toast moved with them (`st::ayuContactsMutualIcon`) |
+| GIFs list | new `chooseBeforeLoad` option | kept together with AyuGram `requireConfirmation` |
+| Tabbed selector | new story / inline-query / choose-before-load states | merged with AyuGram confirmation behaviour |
+| Media overlay | rewritten overlay widget | ghost-mode disable on story close and screenshot-protection lifetime preserved |
+| macOS launcher | new clang pragma block | merged with AyuGram `Core::UpdaterDisabled()` branch |
+| Experimental settings | new `AddOptionRow`/`toggleOn` helpers | AyuGram `ResolveReferrer`/`OptionReferrer` merged in |
+| Intro | `intro_start.cpp` deleted upstream | kept deleted (AyuGram "simplify intro") |
+| Currency icons | `Ui::Earn::IconCurrencyColored` → `IconCurrencyTwoTone` | donation box updated |
+| TTL icon | `st::menuIconTTLAny` → `st::menuIconTTL` | context-menu burn action updated |
+| Lang keys | `lng_chat_link_copy`, `lng_translate_settings_subtitle` removed | replaced with `lng_group_invite_context_copy` and `lng_context_translate` |
+| Updater | upstream switched to v2 updater | AyuGram keeps the v1 RSA path and the intentional `false && IsV2UpdateFile(...)` guard (AyuGram commit `672d071abf`); legacy helpers restored |
+
+Upstream private CI workflows (`mac-gate`, `pr-evidence-check`, `private-ci`,
+`win7-gate`) were deleted by AyuGram and stay deleted. `AGENTS.md` and
+`README.md` remain the AyuGram versions.
+
+## Submodules
+
+All submodules were moved to the v7.4.7 pins except the two AyuGram forks
+that cannot be advanced without push access:
+
+| Submodule | State |
+| --- | --- |
+| `Telegram/lib_tl` | AyuGram fork `eb38efe144` — the upstream base is `29746d3124`, the same commit v7.4.7 pins, plus the “ignore restrictions” commit. No TL changes needed. |
+| `Telegram/lib_icu` | AyuGram-only submodule (`ayugram::lib_icu` target), unchanged. |
+| `Telegram/codegen` | upstream `desktop-app` commit (v7.4.7 pin) + `scripts/ayu-submodule-patches/codegen.patch` |
+| `Telegram/lib_ui` | upstream `desktop-app` commit (v7.4.7 pin) + `scripts/ayu-submodule-patches/lib_ui.patch` |
+| other 36 submodules | exact v7.4.7 upstream pins (including `Telegram/ThirdParty/widget-sandbox`) |
+
+Because `codegen`/`lib_ui` are now upstream repositories, the AyuGram changes
+are stored as patch files and applied before configure:
+
+```
+python scripts/apply-ayu-submodule-patches.py
+```
+
+The script is idempotent (`already applied` is a success). It must run after
+`git submodule update --init --recursive` and before `configure.bat`.
+`.gitmodules` documents this in a comment.
+
+## Build
+
+No C++ toolchain is installed on the machine where the merge was done, so the
+build was not compiled locally. Two ways to build are prepared:
+
+### GitHub Actions
+
+`.github/workflows/build-windows.yml` (`Build Windows x64`):
+
+- runs on `windows-2022` (VS 2022 v143 toolset, MSVC 14.44, Python 3.10)
+- applies the AyuGram submodule patches
+- caches `Libraries` and `ThirdParty`
+- builds `out/Release/AyuGram.exe`
+- uploads `AyuGram-win64-<sha>` and, when produced,
+  `AyuGram-updater-win64-<sha>`
+- triggers on pushes to `update/tdesktop-7.4.7`, tags `ayu-*`, or manually
+  via *Run workflow*
+
+The workflow has not been executed yet: the branch is local and the
+repository remote is `AyuGram/AyuGramDesktop`, to which this checkout cannot
+push. Push the branch to a fork (or a repo where you have Actions enabled),
+then start the workflow.
+
+### Locally (Windows)
+
+```bat
+git clone --recursive <your-fork> tdesktop
+cd tdesktop
+python scripts\apply-ayu-submodule-patches.py
+powershell -ExecutionPolicy Bypass -File scripts\ci\build-windows.ps1
+```
+
+The script finds Visual Studio with `vswhere`, prefers the 14.44 toolset,
+prepares the libraries, configures CMake and builds `out\Release\AyuGram.exe`.
+The manual steps from `docs/building-win.md` work as well.
+
+## Running next to the installed AyuGram (tdata safety)
+
+1. Back up the existing `tdata` directory (and the old `AyuGram.exe`).
+2. Never overwrite the installed executable or its `tdata`.
+3. Put the new `AyuGram.exe` into a new empty folder and start it with an
+   explicit working directory:
+
+```
+AyuGram.exe -workdir C:\AyuGram\data-7.4.7
+```
+
+This creates a separate `tdata` there; the installed copy and its sessions
+are not touched. To test with a copy of the existing account, copy the
+`tdata` folder into that directory while the old client is closed.
+
+`-workdir` is the same switch the portable build uses
+(`core/launcher.cpp`, `KeyFormat::OneValue`).
+
+## Updating to the next upstream release (7.4.8+)
+
+```
+git checkout update/tdesktop-7.4.7
+git fetch upstream --tags
+git merge --no-ff --no-commit v7.4.8
+# resolve conflicts by keeping AyuGram logic and adapting to the new APIs
+git commit
+python scripts/apply-ayu-submodule-patches.py   # or regenerate patches
+```
+
+If a merged submodule (`codegen`, `lib_ui`) moves to a new upstream base,
+regenerate the patches against that base:
+
+```
+git -C Telegram/lib_ui diff > scripts/ayu-submodule-patches/lib_ui.patch
+git -C Telegram/codegen diff > scripts/ayu-submodule-patches/codegen.patch
+```
+
+(do this with the old AyuGram submodule state applied to the new base, then
+`git -C Telegram/lib_ui checkout .` before committing the superproject so the
+patch stays reproduced by the script).
+
+Then bump `AppVersion`/`AppVersionStr` in `Telegram/SourceFiles/core/version.h`,
+push the branch and let the workflow verify the build.
+
+## Known limitations
+
+- No local compiler: the merge and the API adaptations were verified
+  statically (symbols, includes, lang keys, styles), not by a build.
+- The GitHub Actions workflow is prepared but never ran. The first run may
+  reveal remaining compile errors in code paths that static checks cannot
+  validate (signature changes with unchanged symbol names).
+- `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
+  documented requirements; if GitHub removes 14.44 from the image, switch the
+  job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
