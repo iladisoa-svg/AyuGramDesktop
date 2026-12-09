@@ -95,25 +95,26 @@ index a1e77b7..9f816cb 100644
 ## Building the Telegram Desktop 7.4.x update
 
 The `update/tdesktop-7.4.7` branch rebases AyuGram on top of Telegram
-Desktop 7.4.7. Two of AyuGram's forked submodules (`codegen` and `lib_ui`)
-are tracked at their upstream `desktop-app` commits and the AyuGram changes
-are stored as patches in `scripts/ayu-submodule-patches/`. This is because
-those forks cannot be moved to the newer upstream commits without push
-access to the fork repositories.
+Desktop 7.4.7. Three of AyuGram's forked submodules (`lib_tl`, `codegen` and
+`lib_ui`) are tracked at their upstream `desktop-app` commits and the AyuGram
+changes are stored as patches in `scripts/ayu-submodule-patches/`. This is
+because those forks cannot be moved to the newer upstream commits without
+push access to the fork repositories.
 
 Always apply the patches after cloning or updating submodules and before
 configuring:
 
     python scripts\apply-ayu-submodule-patches.py
 
-The script is idempotent and reports `already applied` when nothing is left
-to do. Without this step the build fails because `lib_ui` is missing
-`ayu/ayu_ui_settings.*` and `codegen` does not know about `ayu_` language
-keys.
+The script applies every `<name>.patch` to `Telegram/<name>`, is idempotent
+and reports `already applied` when nothing is left to do. Without this step
+the build fails because `lib_ui` is missing `ayu/ayu_ui_settings.*`, `codegen`
+does not know about `ayu_` language keys, and `lib_tl` does not generate the
+`is_ayuNoforwards()` / `is_ayuRestricted()` helpers.
 
 A ready-to-use CI build is available in
-`.github/workflows/build-windows.yml`; the same steps can be reproduced
-locally with:
+`.github/workflows/build-windows.yml`; it applies the same patches in its own
+step right after checkout. The same steps can be reproduced locally with:
 
     powershell -ExecutionPolicy Bypass -File scripts\ci\build-windows.ps1
 

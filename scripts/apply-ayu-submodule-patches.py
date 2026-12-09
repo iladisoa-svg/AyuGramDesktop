@@ -1,10 +1,14 @@
 """Apply AyuGram changes on top of upstream submodule checkouts.
 
-AyuGram's `codegen` and `lib_ui` forks carry a handful of commits that the
-upstream `desktop-app` repositories don't have. Those forks cannot be moved
-to the newer upstream commits without push access, so this repository pins
-the upstream commits and keeps the AyuGram changes as patch files in
-`scripts/ayu-submodule-patches/`.
+AyuGram's `lib_tl`, `codegen` and `lib_ui` forks carry a handful of commits
+that the upstream `desktop-app` repositories don't have. Those forks cannot
+be moved to the newer upstream commits without push access, so this
+repository pins the upstream commits and keeps the AyuGram changes as patch
+files in `scripts/ayu-submodule-patches/`.
+
+Every `<name>.patch` file in that directory is applied to the submodule at
+`Telegram/<name>`, so adding a patch file is enough to wire up a new
+submodule.
 
 Run this after `git submodule update --init --recursive` and before
 configure/build:
@@ -19,11 +23,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-
-PATCHES = [
-    ("Telegram/codegen", "scripts/ayu-submodule-patches/codegen.patch"),
-    ("Telegram/lib_ui", "scripts/ayu-submodule-patches/lib_ui.patch"),
-]
+PATCHES_DIR = os.path.join(ROOT, "scripts", "ayu-submodule-patches")
 
 
 def git(directory, *args, check=False):
@@ -41,29 +41,42 @@ def git(directory, *args, check=False):
     return result
 
 
+def discover_patches():
+    patches = []
+    if not os.path.isdir(PATCHES_DIR):
+        return patches
+    for name in sorted(os.listdir(PATCHES_DIR)):
+        if not name.endswith(".patch"):
+            continue
+        submodule = "Telegram/" + name[:-len(".patch")]
+        patches.append((submodule, os.path.join(PATCHES_DIR, name)))
+    return patches
+
+
 def main():
+    patches = discover_patches()
+    if not patches:
+        print("[skip] no patches found in {}".format(PATCHES_DIR))
+        return 1
+
     failed = False
-    for submodule, patch in PATCHES:
+    for submodule, patch in patches:
         directory = os.path.join(ROOT, submodule)
-        patch_path = os.path.join(ROOT, patch)
         if not os.path.isdir(directory):
             print("[skip] {} is not checked out".format(submodule))
             failed = True
             continue
-        if not os.path.isfile(patch_path):
-            print("[skip] patch not found: {}".format(patch_path))
-            failed = True
-            continue
 
         applied = git(
-            directory, "apply", "--reverse", "--check", patch_path
+            directory, "apply", "--reverse", "--check", patch
         )
         if applied.returncode == 0:
             print("[ok] {}: AyuGram patch already applied".format(submodule))
             continue
 
-        print("[..] {}: applying {}".format(submodule, patch))
-        result = git(directory, "apply", "--3way", patch_path)
+        print("[..] {}: applying {}".format(
+            submodule, os.path.basename(patch)))
+        result = git(directory, "apply", "--3way", patch)
         if result.returncode != 0:
             print(result.stdout)
             print(result.stderr)

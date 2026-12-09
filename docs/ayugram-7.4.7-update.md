@@ -93,19 +93,20 @@ Upstream private CI workflows (`mac-gate`, `pr-evidence-check`, `private-ci`,
 
 ## Submodules
 
-All submodules were moved to the v7.4.7 pins except the two AyuGram forks
-that cannot be advanced without push access:
+All submodules were moved to the v7.4.7 pins. The AyuGram forks that cannot
+be advanced without push access are represented as upstream pins plus patch
+files:
 
 | Submodule | State |
 | --- | --- |
-| `Telegram/lib_tl` | AyuGram fork `eb38efe144` — the upstream base is `29746d3124`, the same commit v7.4.7 pins, plus the “ignore restrictions” commit. No TL changes needed. |
+| `Telegram/lib_tl` | upstream `desktop-app` commit `29746d3124` (the v7.4.7 pin) + `scripts/ayu-submodule-patches/lib_tl.patch` — the “ignore restrictions” hook adding `is_ayuNoforwards`/`is_ayuRestricted` while forcing the upstream getters to `false`. The patch reproduces the old AyuGram fork commit `eb38efe144` byte-for-byte. |
 | `Telegram/lib_icu` | AyuGram-only submodule (`ayugram::lib_icu` target), unchanged. |
 | `Telegram/codegen` | upstream `desktop-app` commit (v7.4.7 pin) + `scripts/ayu-submodule-patches/codegen.patch` |
 | `Telegram/lib_ui` | upstream `desktop-app` commit (v7.4.7 pin) + `scripts/ayu-submodule-patches/lib_ui.patch` |
 | other 36 submodules | exact v7.4.7 upstream pins (including `Telegram/ThirdParty/widget-sandbox`) |
 
-Because `codegen`/`lib_ui` are now upstream repositories, the AyuGram changes
-are stored as patch files and applied before configure:
+Because `lib_tl`, `codegen` and `lib_ui` are now upstream repositories, the
+AyuGram changes are stored as patch files and applied before configure:
 
 ```
 python scripts/apply-ayu-submodule-patches.py
@@ -132,6 +133,14 @@ build was not compiled locally. Two ways to build are prepared:
   `AyuGram-updater-win64-<sha>`
 - triggers on pushes to `update/tdesktop-7.4.7`, tags `ayu-*`, or manually
   via *Run workflow*
+
+No repository secrets are required: `actions/checkout` and
+`actions/upload-artifact` use the automatic `GITHUB_TOKEN`, and the build
+compiles the public AyuGram API credentials (`2040` /
+`b18441a1ff607e10a989891a5462e627`) unless optional `TDESKTOP_API_ID` and
+`TDESKTOP_API_HASH` secrets override them. If a fork ever makes its
+submodules private, add a `SUBMODULES_TOKEN` PAT and pass
+`token: ${{ secrets.SUBMODULES_TOKEN }}` to `actions/checkout`.
 
 The workflow has not been executed yet: the branch is local and the
 repository remote is `AyuGram/AyuGramDesktop`, to which this checkout cannot
@@ -180,17 +189,18 @@ git commit
 python scripts/apply-ayu-submodule-patches.py   # or regenerate patches
 ```
 
-If a merged submodule (`codegen`, `lib_ui`) moves to a new upstream base,
-regenerate the patches against that base:
+If a merged submodule (`lib_tl`, `codegen`, `lib_ui`) moves to a new upstream
+base, regenerate the patches against that base:
 
 ```
+git -C Telegram/lib_tl diff > scripts/ayu-submodule-patches/lib_tl.patch
 git -C Telegram/lib_ui diff > scripts/ayu-submodule-patches/lib_ui.patch
 git -C Telegram/codegen diff > scripts/ayu-submodule-patches/codegen.patch
 ```
 
 (do this with the old AyuGram submodule state applied to the new base, then
-`git -C Telegram/lib_ui checkout .` before committing the superproject so the
-patch stays reproduced by the script).
+`git -C Telegram/lib_tl checkout .` etc. before committing the superproject so
+the patch stays reproduced by the script).
 
 Then bump `AppVersion`/`AppVersionStr` in `Telegram/SourceFiles/core/version.h`,
 push the branch and let the workflow verify the build.

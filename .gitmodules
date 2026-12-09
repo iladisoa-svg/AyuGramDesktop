@@ -16,7 +16,7 @@
 [submodule "Telegram/lib_base"]
 	path = Telegram/lib_base
 	url = https://github.com/desktop-app/lib_base.git
-# AyuGram's codegen and lib_ui forks cannot be updated in place without
+# AyuGram's lib_tl, codegen and lib_ui forks cannot be updated in place without
 # push access, so we track the upstream desktop-app commits and apply the
 # AyuGram changes from scripts/ayu-submodule-patches/ before building (see
 # scripts/apply-ayu-submodule-patches.py).
@@ -29,9 +29,13 @@
 [submodule "Telegram/lib_lottie"]
 	path = Telegram/lib_lottie
 	url = https://github.com/desktop-app/lib_lottie.git
+# AyuGram's lib_tl, codegen and lib_ui forks cannot be updated in place
+# without push access, so we track the upstream desktop-app commits and apply
+# the AyuGram changes from scripts/ayu-submodule-patches/ before building (see
+# scripts/apply-ayu-submodule-patches.py).
 [submodule "Telegram/lib_tl"]
 	path = Telegram/lib_tl
-	url = https://github.com/AyuGram/lib_tl.git
+	url = https://github.com/desktop-app/lib_tl.git
 [submodule "Telegram/lib_spellcheck"]
 	path = Telegram/lib_spellcheck
 	url = https://github.com/desktop-app/lib_spellcheck
