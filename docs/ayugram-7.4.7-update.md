@@ -163,8 +163,12 @@ are enabled. The first runs were used to shake out toolchain issues:
 - run `48565885969` confirmed why there was no cache: `actions/cache`
   rejects the sibling paths (`../Libraries`) and every save failed. The
   checkout now lives in the `tdesktop` subfolder, so `Libraries` and
-  `ThirdParty` are inside the workspace and are cached normally. That run
-  also hit a transient msys2 mirror timeout; the prepare step retries once.
+  `ThirdParty` are inside the workspace and are cached normally; the prepare
+  step also retries once after a transient msys2 mirror timeout.
+- run `48568452932` validated that layout and then failed at the last
+  library (`wallet-engine`): prepare.py located `wallet_engine_serde.py`
+  through `ROOT_DIR`, which is the parent of the checkout, not the checkout
+  itself. `REPO_DIR` now points at the repository for such files.
 - once the first run saves the cache, later runs only pay for configuring
   and compiling the application itself.
 

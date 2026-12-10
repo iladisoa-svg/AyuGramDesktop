@@ -55,6 +55,7 @@ libsLoc = 'Libraries' if not win64 else (os.path.join('Libraries', 'win64'))
 keysLoc = 'cache_keys'
 
 rootDir = os.getcwd()
+repoDir = os.path.realpath(os.path.join(scriptPath, '../../..'))
 libsDir = os.path.realpath(os.path.join(rootDir, libsLoc))
 thirdPartyDir = os.path.realpath(os.path.join(rootDir, 'ThirdParty'))
 usedPrefix = os.path.realpath(os.path.join(libsDir, 'local'))
@@ -92,6 +93,7 @@ for singlePrefix in pathPrefixes:
 environment = {
     'USED_PREFIX': usedPrefix,
     'ROOT_DIR': rootDir,
+    'REPO_DIR': repoDir,
     'LIBS_DIR': libsDir,
     'THIRDPARTY_DIR': thirdPartyDir,
     'PATH_PREFIX': pathPrefix,
@@ -1980,9 +1982,9 @@ win_mac:
     git checkout """ + walletEngineRevision + """
     git apply ../patches/wallet-engine.patch
 win:
-    if exist "%ROOT_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py" (python "%ROOT_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py") else (python "%ROOT_DIR%\\AyuGramDesktop\\Telegram\\build\\prepare\\wallet_engine_serde.py")
+    python "%REPO_DIR%\\Telegram\\build\\prepare\\wallet_engine_serde.py"
 mac:
-    python3 "$ROOT_DIR/Telegram/build/prepare/wallet_engine_serde.py"
+    python3 "$REPO_DIR/Telegram/build/prepare/wallet_engine_serde.py"
 """)
 
 # Every Rust library is built into one archive. A Rust staticlib carries its
