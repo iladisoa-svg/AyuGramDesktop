@@ -145,10 +145,19 @@ compiles the public AyuGram API credentials (`2040` /
 submodules private, add a `SUBMODULES_TOKEN` PAT and pass
 `token: ${{ secrets.SUBMODULES_TOKEN }}` to `actions/checkout`.
 
-The workflow has not been executed yet: the branch is local and the
-repository remote is `AyuGram/AyuGramDesktop`, to which this checkout cannot
-push. Push the branch to a fork (or a repo where you have Actions enabled),
-then start the workflow.
+The branch is pushed to the fork `iladisoa-svg/AyuGramDesktop`, where Actions
+are enabled. The first runs were used to shake out toolchain issues:
+
+- run `48280618258` built all 35 third-party libraries, then failed in
+  `tdesktop_rust` because crates.io yanked the exact `serde = "=1.0.229"` pin.
+  `wallet_engine_serde.py` now relaxes the pin after the upstream patch.
+- run `48378793063` restored the cached libraries and rebuilt only the
+  application, which failed on two leftovers of the merge: a stale
+  `#include <ada.h>` (upstream 7.4.5 replaced `ada` with `QUrl` IDN
+  conversion) and `BottomInfo::Data::Flag` values that no longer fit into
+  `uint16`. Both are fixed.
+- because the libraries are cached, later runs only pay for configuring and
+  compiling the application itself.
 
 ### Locally (Windows)
 
@@ -211,10 +220,13 @@ push the branch and let the workflow verify the build.
 ## Known limitations
 
 - No local compiler: the merge and the API adaptations were verified
-  statically (symbols, includes, lang keys, styles), not by a build.
-- The GitHub Actions workflow is prepared but never ran. The first run may
-  reveal remaining compile errors in code paths that static checks cannot
-  validate (signature changes with unchanged symbol names).
+  statically (symbols, includes, lang keys, styles) and through the fork CI,
+  not by a local build.
+- The CI has not produced a complete `AyuGram.exe` yet. The third-party
+  library stage is proven and cached; the first runs already found and fixed
+  two real compile errors (stale `<ada.h>`, `uint16` flag overflow), and
+  further errors in code paths that static checks cannot validate (signature
+  changes with unchanged symbol names) may still show up.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
