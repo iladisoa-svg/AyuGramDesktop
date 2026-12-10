@@ -126,9 +126,13 @@ build was not compiled locally. Two ways to build are prepared:
 `.github/workflows/build-windows.yml` (`Build Windows x64`):
 
 - runs on `windows-2022` (VS 2022 v143 toolset, MSVC 14.44, Python 3.10)
+- checks the sources out into the `tdesktop` subfolder, so the sibling
+  `Libraries` and `ThirdParty` folders stay inside the workspace (that is
+  what allows caching them at all: `actions/cache` rejects paths with `..`)
 - applies the AyuGram submodule patches
 - restores `Libraries` and `ThirdParty` with `actions/cache/restore`, then
-  prepares them in a separate step and saves the cache with
+  prepares them in a separate step (with one retry, because the msys2 package
+  mirrors occasionally time out) and saves the cache with
   `actions/cache/save` guarded by `always()`, so a compile error in the C++
   sources no longer throws away the expensive library build
 - builds `out/Release/AyuGram.exe`
@@ -151,13 +155,18 @@ are enabled. The first runs were used to shake out toolchain issues:
 - run `48280618258` built all 35 third-party libraries, then failed in
   `tdesktop_rust` because crates.io yanked the exact `serde = "=1.0.229"` pin.
   `wallet_engine_serde.py` now relaxes the pin after the upstream patch.
-- run `48378793063` restored the cached libraries and rebuilt only the
-  application, which failed on two leftovers of the merge: a stale
+- run `48378793063` rebuilt the libraries (the cache step was silently doing
+  nothing, see below) and then failed on two leftovers of the merge: a stale
   `#include <ada.h>` (upstream 7.4.5 replaced `ada` with `QUrl` IDN
   conversion) and `BottomInfo::Data::Flag` values that no longer fit into
   `uint16`. Both are fixed.
-- because the libraries are cached, later runs only pay for configuring and
-  compiling the application itself.
+- run `48565885969` confirmed why there was no cache: `actions/cache`
+  rejects the sibling paths (`../Libraries`) and every save failed. The
+  checkout now lives in the `tdesktop` subfolder, so `Libraries` and
+  `ThirdParty` are inside the workspace and are cached normally. That run
+  also hit a transient msys2 mirror timeout; the prepare step retries once.
+- once the first run saves the cache, later runs only pay for configuring
+  and compiling the application itself.
 
 ### Locally (Windows)
 
@@ -223,10 +232,11 @@ push the branch and let the workflow verify the build.
   statically (symbols, includes, lang keys, styles) and through the fork CI,
   not by a local build.
 - The CI has not produced a complete `AyuGram.exe` yet. The third-party
-  library stage is proven and cached; the first runs already found and fixed
-  two real compile errors (stale `<ada.h>`, `uint16` flag overflow), and
-  further errors in code paths that static checks cannot validate (signature
-  changes with unchanged symbol names) may still show up.
+  library stage is proven (all 35 libraries build), and caching is now
+  configured correctly; the first runs already found and fixed two real
+  compile errors (stale `<ada.h>`, `uint16` flag overflow), and further
+  errors in code paths that static checks cannot validate (signature changes
+  with unchanged symbol names) may still show up.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
