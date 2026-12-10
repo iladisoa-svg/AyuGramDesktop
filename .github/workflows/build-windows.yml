@@ -86,17 +86,18 @@ jobs:
           }
           exit 1
 
-      # Saved after a successful prepare even when the C++ build fails, so the
-      # 35 libraries that take most of the build time survive a compile error
-      # instead of being rebuilt.
+      # Saved after prepare regardless of the build result. A successful
+      # prepare is stored under the stable key; a failed one is stored under a
+      # run-unique key so the libraries that did build are not lost, while a
+      # later successful run can still write the stable key.
       - name: Save dependency cache
-        if: always() && !cancelled() && steps.prepare.outcome == 'success' && steps.deps-cache.outputs.cache-hit != 'true' && steps.deps-cache.outputs.cache-primary-key != ''
+        if: always() && !cancelled() && steps.deps-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             Libraries
             ThirdParty
-          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+          key: ${{ steps.prepare.outcome == 'success' && format('win64-deps-{0}', hashFiles('tdesktop/Telegram/build/prepare/prepare.py', 'tdesktop/Telegram/build/prepare/win.bat', 'tdesktop/Telegram/build/prepare/wallet_engine_serde.py', 'tdesktop/Telegram/build/qt_version.py')) || format('win64-deps-partial-{0}-{1}', github.run_id, github.run_attempt) }}
 
       - name: Configure and build AyuGram
         shell: powershell

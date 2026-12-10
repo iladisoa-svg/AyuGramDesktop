@@ -133,8 +133,10 @@ build was not compiled locally. Two ways to build are prepared:
 - restores `Libraries` and `ThirdParty` with `actions/cache/restore`, then
   prepares them in a separate step (with one retry, because the msys2 package
   mirrors occasionally time out) and saves the cache with
-  `actions/cache/save` guarded by `always()`, so a compile error in the C++
-  sources no longer throws away the expensive library build
+  `actions/cache/save` guarded by `always()`: a successful prepare writes the
+  stable key, a failed one writes a run-unique `win64-deps-partial-*` key, so
+  the libraries that did build survive both a compile error and a failed
+  library stage, while a later successful run can still write the stable key
 - builds `out/Release/AyuGram.exe`
 - uploads `AyuGram-win64-<sha>` and, when produced,
   `AyuGram-updater-win64-<sha>`
