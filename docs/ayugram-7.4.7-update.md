@@ -273,12 +273,42 @@ memory(2912,75): error C1060: compiler is out of heap space
 
 The two largest translation units simply got scheduled together in the last
 `Compiling...` batch and exhausted the runner's commit limit (16 GB RAM, small
-default pagefile). The workflow therefore enlarges the pagefile before the
-build (`al-cheb/configure-pagefile-action@v1.2`, 16 GB initial / 24 GB
-maximum on `C:`) and logs memory and free disk space first. The step is
-`continue-on-error`, so a runner where the pagefile cannot be grown still
-falls back to the stock configuration instead of breaking the job. With that
-headroom `--parallel 2` stays in place: a two-job build takes under three
+default pagefile). The next run (`48841676415`) tried to enlarge the pagefile
+with `al-cheb/configure-pagefile-action@v1.2` but the action reported
+
+```
+Exception calling "SetPageFileSize" with "3" argument(s):
+"The operation completed successfully"
+```
+
+while still being marked successful (the step has `continue-on-error`), so the
+pagefile stayed at its stock 3 GB on `D:` and the same two `C1060` errors
+returned at the very end of the build. That exception is the action's way of
+reporting a non-zero `NTSTATUS` from `NtCreatePagingFile` with a zero
+`GetLastWin32Error` (its own issue #18); which drive letter works varies by
+runner image, and on this image it can also reject a request transiently.
+
+A standalone probe workflow on the `ci/pagefile-probe` branch (2 minutes,
+`windows-2022`, the same image) showed that on the current image all three
+requests succeed:
+
+| Request | Result |
+| --- | --- |
+| `C:` 16/24 GB (action v1.5) | `PageFile: 17179869184 / 25769803776` |
+| `D:` 16/24 GB (action v1.5) | `PageFile: 17179869184 / 25769803776` |
+| `C:` 24/24 GB (action v1.2) | `PageFile: 25769803776 / 25769803776` |
+
+and `TotalVirtualMemorySize` grew from 19.8 GB to 58.7 GB, with
+`Win32_PageFileUsage` listing both `D:` (16 GB) and `C:` (24 GB).
+
+The workflow therefore grows the pagefile on **both** drives with action
+`v1.5`, logs the resulting `Win32_PageFileUsage`, and keeps the step
+`continue-on-error`. As a second line of defence `scripts/ci/build-windows.ps1`
+retries a failed build with `--parallel 1` and
+`-p:MultiProcessorCompilation=false -p:CL_MPCount=1`: a `C1060` only kills the
+translation units that were compiling, so the retry recompiles just those
+files and the link, which costs minutes rather than another three hours.
+`--parallel 2` stays for the first attempt: a two-job build takes under three
 hours, well inside the 350-minute job timeout, while a single-job build would
 risk exceeding it.
 
@@ -291,8 +321,9 @@ risk exceeding it.
   library stage is proven (all 35 libraries build), caching is configured
   correctly, and the third full compile (`48805782997`) went through all
   2804 sources with only two `C1060` heap errors left, caused by the runner's
-  small pagefile rather than by the code; the workflow now enlarges it before
-  building. Earlier runs already found and fixed stale `<ada.h>`, the `uint16`
+  3 GB pagefile rather than by the code; the workflow now grows the pagefile on
+  both `C:` and `D:` and retries serially if a compile still runs out of
+  memory. Earlier runs already found and fixed stale `<ada.h>`, the `uint16`
   flag overflow, lost copy-text helpers and forward declarations, the deleted
   `intro_start` include, the new `elementGramReadLine` delegate method, the
   `BotMenuButton` ownership change and the new `botInlineMessageWidget`

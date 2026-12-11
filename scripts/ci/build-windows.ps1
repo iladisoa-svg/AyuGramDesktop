@@ -38,6 +38,15 @@ function Run-InEnv([string]$EnvBat, [string]$Command, [string]$Label) {
     Write-Host "[ok] $Label"
 }
 
+# Same as Run-InEnv but returns the exit code instead of failing, so the build
+# can be retried with a different level of parallelism. Output is sent straight
+# to the host so it does not end up in the returned value.
+function Invoke-InEnv([string]$EnvBat, [string]$Command) {
+    cmd /d /c "call `"$EnvBat`" >nul 2>&1 && $Command" | Out-Host
+    $code = $LASTEXITCODE
+    return $code
+}
+
 try {
     if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
         Fail "Python is not available in PATH."
@@ -111,14 +120,28 @@ try {
 
     # 5. Build.
     # Keep the number of concurrent compiler processes low enough to avoid
-    # C1060/C1076/C3859 heap exhaustion on CI runners (mainwidget.cpp is the
-    # largest translation unit and failed at --parallel 3). Project-level
-    # parallelism is capped at two and CL's own /MP fan-out is forced to one
-    # process via _CL_, so at most two compilers share the runner's memory.
+    # C1060/C1076/C3859 heap exhaustion on CI runners (mainwidget.cpp and
+    # apiwrap.cpp are the largest translation units and failed when compiled
+    # together). Project-level parallelism is capped at two and CL's own /MP
+    # fan-out is forced to one process via _CL_, so at most two compilers share
+    # the runner's memory. /MP is controlled by MSBuild, not by the vcxproj, so
+    # the same flags are passed explicitly as properties to be safe.
     $jobs = [Math]::Max(1, [Math]::Min(2, [Environment]::ProcessorCount))
-    Run-InEnv $envBat `
-        "cmake --build `"$root\out`" --config $Configuration --target Telegram --parallel $jobs" `
-        "Building $Configuration"
+    $buildCommand = "cmake --build `"$root\out`" --config $Configuration --target Telegram --parallel $jobs"
+    Write-Host "[..] Building $Configuration with $jobs parallel job(s)"
+    $buildExit = Invoke-InEnv $envBat $buildCommand
+    if ($buildExit -ne 0) {
+        # A C1060 kills only the translation units that were compiling, so the
+        # object files produced so far are kept. Retrying serially recompiles
+        # just the failures and the link, which costs minutes instead of hours.
+        Write-Host "::warning::Parallel build failed with exit code $buildExit; retrying with a single serial compiler"
+        $serialCommand = "cmake --build `"$root\out`" --config $Configuration --target Telegram --parallel 1 -- -p:MultiProcessorCompilation=false -p:CL_MPCount=1"
+        $buildExit = Invoke-InEnv $envBat $serialCommand
+    }
+    if ($buildExit -ne 0) {
+        Fail "Building $Configuration failed with exit code $buildExit"
+    }
+    Write-Host "[ok] Built $Configuration"
 
     $exe = Join-Path $root "out\$Configuration\AyuGram.exe"
     if (-not (Test-Path $exe)) {
