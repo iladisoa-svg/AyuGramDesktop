@@ -26,7 +26,7 @@ jobs:
           Get-PSDrive -PSProvider FileSystem |
             Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}} | Format-Table
 
-      - name: Grow C: 16/24 (v1.5)
+      - name: "Grow C 16/24 (v1.5)"
         id: c16
         continue-on-error: true
         uses: al-cheb/configure-pagefile-action@v1.5
@@ -35,7 +35,7 @@ jobs:
           maximum-size: 24GB
           disk-root: "C:"
 
-      - name: Grow D: 16/24 (v1.5)
+      - name: "Grow D 16/24 (v1.5)"
         id: d16
         continue-on-error: true
         uses: al-cheb/configure-pagefile-action@v1.5
@@ -44,7 +44,7 @@ jobs:
           maximum-size: 24GB
           disk-root: "D:"
 
-      - name: Grow C: 24/24 (v1.2)
+      - name: "Grow C 24/24 (v1.2)"
         id: c24
         continue-on-error: true
         uses: al-cheb/configure-pagefile-action@v1.2
