@@ -99,6 +99,33 @@ jobs:
             ThirdParty
           key: ${{ steps.prepare.outcome == 'success' && format('win64-deps-{0}', hashFiles('tdesktop/Telegram/build/prepare/prepare.py', 'tdesktop/Telegram/build/prepare/win.bat', 'tdesktop/Telegram/build/prepare/wallet_engine_serde.py', 'tdesktop/Telegram/build/qt_version.py')) || format('win64-deps-partial-{0}-{1}', github.run_id, github.run_attempt) }}
 
+      # mainwidget.cpp is the largest translation unit in the build and used to
+      # fail with C1060 ("compiler is out of heap space") on the 16 GB runners.
+      # The image keeps the pagefile small, so enlarge it before compiling:
+      # 16 GB committed up front, allowed to grow to 24 GB. A failure here must
+      # not abort the build, it only means we keep the stock pagefile.
+      - name: Show runner memory and disk
+        shell: powershell
+        continue-on-error: true
+        run: |
+          Get-CimInstance Win32_OperatingSystem |
+            Select-Object TotalVisibleMemorySize, FreePhysicalMemory,
+              TotalVirtualMemorySize, FreeVirtualMemory | Format-List
+          Get-CimInstance Win32_PageFileSetting |
+            Select-Object Name, InitialSize, MaximumSize | Format-List
+          Get-PSDrive -PSProvider FileSystem |
+            Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}},
+              @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}} | Format-Table
+
+      - name: Increase pagefile
+        id: pagefile
+        continue-on-error: true
+        uses: al-cheb/configure-pagefile-action@v1.2
+        with:
+          minimum-size: 16GB
+          maximum-size: 24GB
+          disk-root: "C:"
+
       - name: Configure and build AyuGram
         shell: powershell
         run: |

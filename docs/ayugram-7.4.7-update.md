@@ -259,6 +259,29 @@ fans out into per-core `/MP` processes. The second full CI compile
 dependency cache key only hashes the prepare scripts, so these source/script
 changes still reuse the existing `win64-deps-<hash>` cache.
 
+The third full compile (`48805782997`, job `150055613541`) went through all
+2804 sources with **no source errors at all**. It failed at 17:51, roughly
+three hours in and only minutes before the link, with exactly two `C1060`
+diagnostics:
+
+```
+base/match_method.h(22,3): error C1060: compiler is out of heap space
+  (compiling source file '../../Telegram/SourceFiles/apiwrap.cpp')
+memory(2912,75): error C1060: compiler is out of heap space
+  (compiling source file '../../Telegram/SourceFiles/mainwidget.cpp')
+```
+
+The two largest translation units simply got scheduled together in the last
+`Compiling...` batch and exhausted the runner's commit limit (16 GB RAM, small
+default pagefile). The workflow therefore enlarges the pagefile before the
+build (`al-cheb/configure-pagefile-action@v1.2`, 16 GB initial / 24 GB
+maximum on `C:`) and logs memory and free disk space first. The step is
+`continue-on-error`, so a runner where the pagefile cannot be grown still
+falls back to the stock configuration instead of breaking the job. With that
+headroom `--parallel 2` stays in place: a two-job build takes under three
+hours, well inside the 350-minute job timeout, while a single-job build would
+risk exceeding it.
+
 ## Known limitations
 
 - No local compiler: the merge and the API adaptations were verified
@@ -266,16 +289,15 @@ changes still reuse the existing `win64-deps-<hash>` cache.
   not by a local build.
 - The CI has not produced a complete `AyuGram.exe` yet. The third-party
   library stage is proven (all 35 libraries build), caching is configured
-  correctly, and the second full compile (`48779938236`) went through all
-  2804 sources with only the two missing `apiwrap.cpp` returns and one
-  `mainwidget.cpp` heap error left. Earlier runs already found and fixed
-  stale `<ada.h>`, the `uint16` flag overflow, lost copy-text helpers and
-  forward declarations, the deleted `intro_start` include, the new
-  `elementGramReadLine` delegate method, the `BotMenuButton` ownership change
-  and the new `botInlineMessageWidget` scheme type. With compiler parallelism
-  capped at two single-process jobs the memory failures should be gone; any
-  remaining issues would be linker-stage problems, which this run has not
-  reached yet.
+  correctly, and the third full compile (`48805782997`) went through all
+  2804 sources with only two `C1060` heap errors left, caused by the runner's
+  small pagefile rather than by the code; the workflow now enlarges it before
+  building. Earlier runs already found and fixed stale `<ada.h>`, the `uint16`
+  flag overflow, lost copy-text helpers and forward declarations, the deleted
+  `intro_start` include, the new `elementGramReadLine` delegate method, the
+  `BotMenuButton` ownership change and the new `botInlineMessageWidget`
+  scheme type. Any remaining issues would be linker-stage problems, which the
+  runs have not reached yet.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
