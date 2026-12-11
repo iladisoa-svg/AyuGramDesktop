@@ -1,0 +1,63 @@
+name: Pagefile probe
+
+# Temporary diagnostic workflow (not part of the build): figures out which
+# disk the al-cheb/configure-pagefile-action can actually grow on the current
+# windows-2022 image and whether the extra virtual memory really appears.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Before
+        shell: powershell
+        run: |
+          Get-CimInstance Win32_OperatingSystem |
+            Select-Object TotalVisibleMemorySize, TotalVirtualMemorySize, FreeVirtualMemory | Format-List
+          Get-CimInstance Win32_PageFileSetting |
+            Select-Object Name, InitialSize, MaximumSize | Format-List
+          Get-CimInstance Win32_PageFileUsage |
+            Select-Object Name, AllocatedBaseSize, CurrentUsage | Format-List
+          Get-PSDrive -PSProvider FileSystem |
+            Select-Object Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}} | Format-Table
+
+      - name: Grow C: 16/24 (v1.5)
+        id: c16
+        continue-on-error: true
+        uses: al-cheb/configure-pagefile-action@v1.5
+        with:
+          minimum-size: 16GB
+          maximum-size: 24GB
+          disk-root: "C:"
+
+      - name: Grow D: 16/24 (v1.5)
+        id: d16
+        continue-on-error: true
+        uses: al-cheb/configure-pagefile-action@v1.5
+        with:
+          minimum-size: 16GB
+          maximum-size: 24GB
+          disk-root: "D:"
+
+      - name: Grow C: 24/24 (v1.2)
+        id: c24
+        continue-on-error: true
+        uses: al-cheb/configure-pagefile-action@v1.2
+        with:
+          minimum-size: 24GB
+          maximum-size: 24GB
+          disk-root: "C:"
+
+      - name: After
+        if: always()
+        shell: powershell
+        run: |
+          "step outcomes: c16=${{ steps.c16.outcome }} d16=${{ steps.d16.outcome }} c24=${{ steps.c24.outcome }}"
+          Get-CimInstance Win32_OperatingSystem |
+            Select-Object TotalVisibleMemorySize, TotalVirtualMemorySize, FreeVirtualMemory | Format-List
+          Get-CimInstance Win32_PageFileSetting |
+            Select-Object Name, InitialSize, MaximumSize | Format-List
+          Get-CimInstance Win32_PageFileUsage |
+            Select-Object Name, AllocatedBaseSize, CurrentUsage | Format-List
