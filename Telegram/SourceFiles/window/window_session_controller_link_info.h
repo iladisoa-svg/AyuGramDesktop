@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+#include "base/flags.h"
+#include "data/data_chat_participant_status.h"
+
 namespace InlineBots {
 struct WebViewContext;
 } // namespace InlineBots

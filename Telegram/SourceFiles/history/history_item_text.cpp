@@ -84,6 +84,52 @@ TextForMimeData AppendExtraCopyText(
 	return result;
 }
 
+HistorySelectedTextParts TextParts(TextForMimeData &&text) {
+	auto result = HistorySelectedTextParts();
+	result.texts.push_back(std::move(text));
+	return result;
+}
+
+void AppendParts(
+		HistorySelectedTextParts &to,
+		HistorySelectedTextParts &&parts) {
+	auto &texts = parts.texts;
+	to.texts.back().append(std::move(texts.front()));
+	to.images.insert(
+		end(to.images),
+		std::make_move_iterator(begin(parts.images)),
+		std::make_move_iterator(end(parts.images)));
+	to.texts.insert(
+		end(to.texts),
+		std::make_move_iterator(begin(texts) + 1),
+		std::make_move_iterator(end(texts)));
+}
+
+void PrependText(HistorySelectedTextParts &to, TextForMimeData &&prefix) {
+	prefix.append(std::move(to.texts.front()));
+	to.texts.front() = std::move(prefix);
+}
+
+void AddImageSlot(
+		HistorySelectedTextParts &to,
+		HistorySelectedTextImage &&image) {
+	to.images.push_back(std::move(image));
+	to.texts.emplace_back();
+}
+
+HistorySelectedTextParts AppendExtraCopyText(
+		not_null<HistoryItem*> item,
+		HistorySelectedTextParts &&result) {
+	auto extra = AppendExtraCopyText(item, TextForMimeData());
+	if (extra.empty()) {
+		return std::move(result);
+	} else if (!result.empty()) {
+		result.texts.back().append(u"\n\n"_q);
+	}
+	result.texts.back().append(std::move(extra));
+	return std::move(result);
+}
+
 TextForMimeData ShownSummaryText(not_null<HistoryItem*> item) {
 	const auto &summary = item->summaryEntry();
 	return (!summary.result.empty() && summary.shown)

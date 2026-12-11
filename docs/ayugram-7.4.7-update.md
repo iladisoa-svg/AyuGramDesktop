@@ -232,6 +232,31 @@ the patch stays reproduced by the script).
 Then bump `AppVersion`/`AppVersionStr` in `Telegram/SourceFiles/core/version.h`,
 push the branch and let the workflow verify the build.
 
+## Compile fixes after the first full CI build (run 48603039322)
+
+The prepare stage produced all 35 libraries and populated the dependency
+cache; the first complete Telegram compile then exposed seven real merge
+regressions (plus `C1060`/`C1076`/`C3859` memory cascades caused by too many
+concurrent `cl.exe` processes). All of them are fixed without dropping any
+AyuGram logic:
+
+| File | Problem | Fix |
+| --- | --- | --- |
+| `history/history_item_text.cpp` | a merge dropped the `TextParts` / `AppendParts` / `PrependText` / `AddImageSlot` / `AppendExtraCopyText(HistorySelectedTextParts&&)` helper block | restored the block from upstream v7.4.7 between `AppendExtraCopyText(TextForMimeData&&)` and the AyuGram `ShownSummaryText` |
+| `info/saved/info_saved_music_common.h` | forward declarations of `Ui::VerticalLayout` and `Info::Controller` were lost while keeping AyuGram's `SetupSavedMusic` | declarations restored (the AyuGram `rpl::producer<bool>` version is kept) |
+| `window/window_session_controller_link_info.h` | upstream header uses `ChatAdminRights` by value without including its definition, which only worked through the upstream include order | added `base/flags.h` + `data/data_chat_participant_status.h`, making the header self-contained |
+| `intro/intro_widget.cpp` | the upstream `intro_start.h` include came back, but AyuGram's “simplify intro” deleted that file | include removed; the AyuGram `EnterPoint::Qr` flow is unchanged |
+| `ayu/ui/message_history/history_inner.h/.cpp` | `HistoryView::ElementDelegate` gained the pure virtual `elementGramReadLine()` | AyuGram's `MessageHistory::InnerWidget` overrides it and returns `nullptr`, like upstream's default delegate |
+| `history/history_widget.cpp`, `history/view/controls/history_view_compose_controls.cpp` | `_botMenu` is now `std::unique_ptr<BotMenuButton>`; stale `.button` accesses remained | changed to `_botMenu` / `_botMenu->width()` |
+| `ayu/utils/telegram_helpers.cpp` | the 7.4 scheme added `botInlineMessageWidget`, so two `match` chains became incomplete | added `MTPDbotInlineMessageWidget` handlers returning an empty `QString` |
+
+Build parallelism is now bounded in `scripts/ci/build-windows.ps1`: at most
+three project-level jobs and `CL_MPCount=1`, so `cl.exe` no longer fans out
+into per-core `/MP` processes and exhausts the runner heap (`C1060`,
+`C1076`, `C3859`). The dependency cache key only hashes the prepare scripts,
+so these source/script changes still reuse the existing
+`win64-deps-<hash>` cache.
+
 ## Known limitations
 
 - No local compiler: the merge and the API adaptations were verified
@@ -239,10 +264,14 @@ push the branch and let the workflow verify the build.
   not by a local build.
 - The CI has not produced a complete `AyuGram.exe` yet. The third-party
   library stage is proven (all 35 libraries build), and caching is now
-  configured correctly; the first runs already found and fixed two real
-  compile errors (stale `<ada.h>`, `uint16` flag overflow), and further
-  errors in code paths that static checks cannot validate (signature changes
-  with unchanged symbol names) may still show up.
+  configured correctly; the first runs already found and fixed real compile
+  errors (stale `<ada.h>`, `uint16` flag overflow, lost copy-text helpers and
+  forward declarations, the deleted `intro_start` include, the new
+  `elementGramReadLine` delegate method, the `BotMenuButton` ownership change
+  and the new `botInlineMessageWidget` scheme type). Errors in code paths that
+  static checks cannot validate (signature changes with unchanged symbol
+  names) may still show up in the next build, but the memory-cascade failures
+  are addressed by bounding compiler parallelism.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.

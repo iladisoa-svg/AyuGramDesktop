@@ -5179,8 +5179,8 @@ void ComposeControls::updateControlsGeometry(QSize size) {
 			: 0)
 		- (((_attachToggle && settings.showAttachButtonInMessageField()) || _sendAs) ? _st.padding.left() : _st.fieldLeft)
 		- (_attachToggle && settings.showAttachButtonInMessageField() ? _attachToggle->width() : 0)
-		- (_botMenu.button
-			? (st::historyBotMenuSkip + _botMenu.button->width())
+		- (_botMenu
+			? (st::historyBotMenuSkip + _botMenu->width())
 			: 0)
 		- (_sendAs ? _sendAs->width() : 0)
 		- _st.padding.right()

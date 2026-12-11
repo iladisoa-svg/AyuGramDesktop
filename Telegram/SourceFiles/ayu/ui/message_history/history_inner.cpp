@@ -562,6 +562,10 @@ void InnerWidget::elementOpenDocument(
 	_controller->openDocument(document, showInMediaView, {context});
 }
 
+HistoryView::GramReadLine *InnerWidget::elementGramReadLine() {
+	return nullptr;
+}
+
 bool InnerWidget::elementScrollToLocalY(
 		not_null<const Element*> view,
 		int localTop) {

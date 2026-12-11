@@ -84,7 +84,8 @@ try {
     @(
         "@echo off",
         "call `"$vcvars`" $vcvarsArgs",
-        "if errorlevel 1 exit /b 1"
+        "if errorlevel 1 exit /b 1",
+        "set CL_MPCount=1"
     ) | Set-Content -Path $envBat -Encoding ASCII
 
     # 3. Download / build third-party libraries (Qt, FFmpeg, etc.).
@@ -108,7 +109,10 @@ try {
         "Configuring CMake"
 
     # 5. Build.
-    $jobs = [Environment]::ProcessorCount
+    # Keep the number of concurrent compiler processes low enough to avoid
+    # C1060/C1076/C3859 heap exhaustion on CI runners: project-level
+    # parallelism is capped and CL's own /MP fan-out is disabled above.
+    $jobs = [Math]::Max(1, [Math]::Min(3, [Environment]::ProcessorCount))
     Run-InEnv $envBat `
         "cmake --build `"$root\out`" --config $Configuration --target Telegram --parallel $jobs" `
         "Building $Configuration"
