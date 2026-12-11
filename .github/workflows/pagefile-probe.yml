@@ -5,6 +5,9 @@ name: Pagefile probe
 # windows-2022 image and whether the extra virtual memory really appears.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ci/pagefile-probe
 
 jobs:
   probe:
