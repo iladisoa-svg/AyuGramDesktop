@@ -85,7 +85,8 @@ try {
         "@echo off",
         "call `"$vcvars`" $vcvarsArgs",
         "if errorlevel 1 exit /b 1",
-        "set CL_MPCount=1"
+        "set CL_MPCount=1",
+        "set _CL_=/MP1"
     ) | Set-Content -Path $envBat -Encoding ASCII
 
     # 3. Download / build third-party libraries (Qt, FFmpeg, etc.).
@@ -110,9 +111,11 @@ try {
 
     # 5. Build.
     # Keep the number of concurrent compiler processes low enough to avoid
-    # C1060/C1076/C3859 heap exhaustion on CI runners: project-level
-    # parallelism is capped and CL's own /MP fan-out is disabled above.
-    $jobs = [Math]::Max(1, [Math]::Min(3, [Environment]::ProcessorCount))
+    # C1060/C1076/C3859 heap exhaustion on CI runners (mainwidget.cpp is the
+    # largest translation unit and failed at --parallel 3). Project-level
+    # parallelism is capped at two and CL's own /MP fan-out is forced to one
+    # process via _CL_, so at most two compilers share the runner's memory.
+    $jobs = [Math]::Max(1, [Math]::Min(2, [Environment]::ProcessorCount))
     Run-InEnv $envBat `
         "cmake --build `"$root\out`" --config $Configuration --target Telegram --parallel $jobs" `
         "Building $Configuration"

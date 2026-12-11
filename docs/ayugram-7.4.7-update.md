@@ -249,13 +249,15 @@ AyuGram logic:
 | `ayu/ui/message_history/history_inner.h/.cpp` | `HistoryView::ElementDelegate` gained the pure virtual `elementGramReadLine()` | AyuGram's `MessageHistory::InnerWidget` overrides it and returns `nullptr`, like upstream's default delegate |
 | `history/history_widget.cpp`, `history/view/controls/history_view_compose_controls.cpp` | `_botMenu` is now `std::unique_ptr<BotMenuButton>`; stale `.button` accesses remained | changed to `_botMenu` / `_botMenu->width()` |
 | `ayu/utils/telegram_helpers.cpp` | the 7.4 scheme added `botInlineMessageWidget`, so two `match` chains became incomplete | added `MTPDbotInlineMessageWidget` handlers returning an empty `QString` |
+| `apiwrap.cpp` | `ApiWrap::forwardMessages` now returns `FullMsgId` in 7.4, while AyuGram's async full/intelligent forward branches still did a bare `return;` | both branches return `{}` (the async AyuGram path has no local message id yet; callers already ignore it) |
 
 Build parallelism is now bounded in `scripts/ci/build-windows.ps1`: at most
-three project-level jobs and `CL_MPCount=1`, so `cl.exe` no longer fans out
-into per-core `/MP` processes and exhausts the runner heap (`C1060`,
-`C1076`, `C3859`). The dependency cache key only hashes the prepare scripts,
-so these source/script changes still reuse the existing
-`win64-deps-<hash>` cache.
+two project-level jobs, `CL_MPCount=1` and `_CL_=/MP1`, so `cl.exe` no longer
+fans out into per-core `/MP` processes. The second full CI compile
+(`48779938236`) failed only on the two missing `apiwrap.cpp` returns and on a
+`C1060` in `mainwidget.cpp` at `--parallel 3`, which this limit addresses. The
+dependency cache key only hashes the prepare scripts, so these source/script
+changes still reuse the existing `win64-deps-<hash>` cache.
 
 ## Known limitations
 
@@ -263,15 +265,17 @@ so these source/script changes still reuse the existing
   statically (symbols, includes, lang keys, styles) and through the fork CI,
   not by a local build.
 - The CI has not produced a complete `AyuGram.exe` yet. The third-party
-  library stage is proven (all 35 libraries build), and caching is now
-  configured correctly; the first runs already found and fixed real compile
-  errors (stale `<ada.h>`, `uint16` flag overflow, lost copy-text helpers and
+  library stage is proven (all 35 libraries build), caching is configured
+  correctly, and the second full compile (`48779938236`) went through all
+  2804 sources with only the two missing `apiwrap.cpp` returns and one
+  `mainwidget.cpp` heap error left. Earlier runs already found and fixed
+  stale `<ada.h>`, the `uint16` flag overflow, lost copy-text helpers and
   forward declarations, the deleted `intro_start` include, the new
   `elementGramReadLine` delegate method, the `BotMenuButton` ownership change
-  and the new `botInlineMessageWidget` scheme type). Errors in code paths that
-  static checks cannot validate (signature changes with unchanged symbol
-  names) may still show up in the next build, but the memory-cascade failures
-  are addressed by bounding compiler parallelism.
+  and the new `botInlineMessageWidget` scheme type. With compiler parallelism
+  capped at two single-process jobs the memory failures should be gone; any
+  remaining issues would be linker-stage problems, which this run has not
+  reached yet.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
