@@ -13,7 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_key_navigation.h"
 #include "ui/effects/animations.h"
 #include "ui/effects/premium_graphics.h"
-#include "ui/effects/premium_top_bar.h"
+#include "ui/effects/premium_star_particles.h"
 #include "ui/text/text_entity.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_widgets.h"
 
 #include <QAction>
+#include <QtSvg/QSvgRenderer>
 
 namespace Settings {
 namespace {
@@ -863,12 +864,10 @@ void AddPremiumStar(
 				+ (st::menuIconShop.width() - badge->width()) / 2,
 			(s.height() - badge->height()) / 2);
 		ministarsContainer->moveToLeft(
-			badge->x() - (fullHeight - badge->height()) / 2,
+			button->st().iconLeft
+				+ (st::menuIconShop.width() - fullHeight) / 2,
 			0);
 	}, badge->lifetime());
-
-	ministarsContainer->resize(fullHeight, fullHeight);
-	ministars->setCenter(ministarsContainer->rect());
 }
 
 SectionSearchRow CreateSectionSearchRow(

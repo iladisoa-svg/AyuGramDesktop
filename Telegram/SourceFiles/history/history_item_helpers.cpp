@@ -641,7 +641,7 @@ bool ShouldSendSilent(
 		return !options.silent;
 	}
 
-	return options.silent
+	return options.sendSilent()
 		|| (peer->isBroadcast()
 			&& peer->owner().notifySettings().silentPosts(peer))
 		|| (peer->session().supportMode()
