@@ -4,7 +4,7 @@ Status report for the `update/tdesktop-7.4.7` branch.
 
 - Base: AyuGram `dev` (`0f2a31bb42`, upstream 7.2.9 = `fb2e3320`)
 - Target: upstream tag `v7.4.7` (`85d55638`)
-- Branch head: `964c7d296a` (all commits are local, not pushed)
+- Branch head: `370472cc2e` (pushed to the `fork` remote; CI green)
 - Checkout used for this work: `C:\AyuGram\work\AyuGramDesktop`
 - Original AyuGram is untouched on `ayu-original-dev` / `dev`; a full
   AyuGram-vs-7.2.9 diff backup exists outside the repository as
@@ -360,22 +360,44 @@ runtimeobject` instead of `WindowsApp`, so nothing else pulls the symbols in.
 8+ exports, and the delay-load keeps them out of the load-time import table so
 baseline builds still start on Windows 7.
 
+## Result
+
+The sixth run (`48958728695`, job `150582717850`, head `370472cc2e`) completed
+successfully in 183 minutes: the dependency cache was restored, all 2804
+translation units compiled with **0 errors** (21 warnings, all pre-existing:
+`nova_vm` lints, `sqlite_orm`'s deprecated `codecvt`, one unused local), the
+link succeeded, and the artifact step uploaded the result:
+
+```
+Telegram.vcxproj -> tdesktop\out\Release\AyuGram.exe
+Artifact AyuGram-win64-370472cc2e... finalized, 91531888 bytes
+```
+
+The uploaded `AyuGram.exe` is 280,103,424 bytes with file/product version
+`7.4.7.0` and description `AyuGram Desktop`. `dnsapi.dll` is delay-loaded, so
+the import table stays compatible with the Windows 7 baseline.
+
+The artifact ZIP contains only `AyuGram.exe`: an official AyuGram release also
+ships `Updater.exe`, `TelegramHelpers/TelegramWidgetHelper.exe` and
+`modules/x64/d3d/d3dcompiler_47.dll`. Those are produced by an official-target
+configure; this CI configure leaves `DESKTOP_APP_SPECIAL_TARGET` empty, so
+`DESKTOP_APP_DISABLE_AUTOUPDATE`/`DESKTOP_APP_DISABLE_CRASH_REPORTS` default to
+on, the `Updater` target is not created, and the upload step only lists the
+exe. `Telegram/CMakeLists.txt` still copies `d3dcompiler_47.dll` into
+`out/Release/modules/x64/d3d/`; the upload path is what needs widening.
+
 ## Known limitations
 
 - No local compiler: the merge and the API adaptations were verified
   statically (symbols, includes, lang keys, styles) and through the fork CI,
   not by a local build.
-- The CI has not produced a complete `AyuGram.exe` yet. The third-party
-  library stage is proven (all 35 libraries build) and caching is configured
-  correctly. The fourth full compile (`48875998253`) is memory-clean (no
-  `C1060` after the pagefile fix) and found just the `MessageFlag::NoForwards`
-  rename; the fifth run (`48945227595`) then compiled everything from the first
-  attempt and reached the link, stopping only on the four `dnsapi` imports fixed
-  above. Earlier runs already found and fixed stale `<ada.h>`, the `uint16` flag
-  overflow, lost copy-text helpers and forward declarations, the deleted
-  `intro_start` include, the new `elementGramReadLine` delegate method, the
-  `BotMenuButton` ownership change and the new `botInlineMessageWidget`
-  scheme type.
+- The sixth full compile (`48958728695`) is the first complete build: no
+  `C1060`, no source errors, successful link and artifact upload. The earlier
+  runs found and fixed stale `<ada.h>`, the `uint16` flag overflow, lost
+  copy-text helpers and forward declarations, the deleted `intro_start`
+  include, the new `elementGramReadLine` delegate method, the `BotMenuButton`
+  ownership change, the new `botInlineMessageWidget` scheme type, the
+  `MessageFlag::NoForwards` rename and the missing `dnsapi` link.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
