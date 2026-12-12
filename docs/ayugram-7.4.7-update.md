@@ -334,6 +334,32 @@ other three upstream uses (`ephemeral_messages.cpp`, `forbidsForward()`,
 `isAyuNoForwards()`) but not these two. `NoForwards` is now an alias of the
 same bit and the two lines use `AyuNoForwards`, so both names are understood.
 
+The fifth run (`48945227595`, job `150539341392`) compiled the whole project
+from the first attempt, without any `C1060`, and reached the final link of
+`AyuGram.exe`. It failed only on four Qt 6.12 imports:
+
+```
+Qt6Network.lib(qdnslookup_win.cpp.obj) : error LNK2019: unresolved external symbol DnsFree
+Qt6Network.lib(qdnslookup_win.cpp.obj) : error LNK2019: unresolved external symbol DnsQuery_W
+Qt6Network.lib(qdnslookup_win.cpp.obj) : error LNK2019: unresolved external symbol DnsWriteQuestionToBuffer_W
+Qt6Network.lib(qdnslookup_win.cpp.obj) : error LNK2019: unresolved external symbol DnsExtractRecordsFromMessage_W
+fatal error LNK1120: 4 unresolved externals
+```
+
+Qt 6.12 implements `QDnsLookup` (`qdnslookup_win.cpp`) on top of the native
+Windows DNS API. Both upstream v7.4.7 and the `desktop-app/cmake_helpers`
+submodule (`58ed1ba`, the same pin as v7.4.7) contain no `dnsapi` reference:
+their packaged builds link the `Qt::Network` target, which exports the private
+dependency, while a source build lists the Qt `.lib` files directly and loses
+it. The source build additionally selects `DESKTOP_APP_WIN7_BASELINE`
+(`cmake/external/qt/package.cmake`), which links `ncrypt Secur32 WinHttp
+runtimeobject` instead of `WindowsApp`, so nothing else pulls the symbols in.
+
+`Telegram/CMakeLists.txt` now links `dnsapi` next to `delayimp` and adds
+`/DELAYLOAD:dnsapi.dll`: `DnsFree` and the message-buffer helpers are Windows
+8+ exports, and the delay-load keeps them out of the load-time import table so
+baseline builds still start on Windows 7.
+
 ## Known limitations
 
 - No local compiler: the merge and the API adaptations were verified
@@ -343,11 +369,12 @@ same bit and the two lines use `AyuNoForwards`, so both names are understood.
   library stage is proven (all 35 libraries build) and caching is configured
   correctly. The fourth full compile (`48875998253`) is memory-clean (no
   `C1060` after the pagefile fix) and found just the `MessageFlag::NoForwards`
-  rename, fixed above; the next run shows whether compilation and the link now
-  both complete. Earlier runs already found and fixed stale `<ada.h>`, the
-  `uint16` flag overflow, lost copy-text helpers and forward declarations, the
-  deleted `intro_start` include, the new `elementGramReadLine` delegate method,
-  the `BotMenuButton` ownership change and the new `botInlineMessageWidget`
+  rename; the fifth run (`48945227595`) then compiled everything from the first
+  attempt and reached the link, stopping only on the four `dnsapi` imports fixed
+  above. Earlier runs already found and fixed stale `<ada.h>`, the `uint16` flag
+  overflow, lost copy-text helpers and forward declarations, the deleted
+  `intro_start` include, the new `elementGramReadLine` delegate method, the
+  `BotMenuButton` ownership change and the new `botInlineMessageWidget`
   scheme type.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the

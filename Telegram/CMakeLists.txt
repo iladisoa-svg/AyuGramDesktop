@@ -3249,6 +3249,11 @@ if (MSVC)
     target_link_libraries(Telegram
     PRIVATE
         delayimp
+        # Qt 6.12 implements QDnsLookup with the native Windows DNS API
+        # (DnsQuery_W, DnsFree, DnsWriteQuestionToBuffer_W, ...). Static Qt
+        # is linked here by .lib path, so the private dependencies of the
+        # Qt::Network target are not inherited and dnsapi.lib is missing.
+        dnsapi
     )
     target_link_options(Telegram
     PRIVATE
@@ -3331,6 +3336,10 @@ if (MSVC)
             /DELAYLOAD:icu.dll
         )
     endif()
+    # DnsFree and the DNS buffer helpers used by Qt 6.12's QDnsLookup are
+    # Windows 8+, so keep them out of the load-time import table: the app
+    # must still start on Windows 7 baseline builds.
+    target_link_options(Telegram PRIVATE /DELAYLOAD:dnsapi.dll)
     if (NOT build_winarm)
         target_link_options(Telegram PRIVATE
             /DELAYLOAD:API-MS-Win-EventLog-Legacy-l1-1-0.dll
