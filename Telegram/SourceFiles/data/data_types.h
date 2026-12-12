@@ -270,7 +270,13 @@ enum class MessageFlag : uint64 {
 	HasUnreadReaction     = (1ULL << 14),
 	MentionsMe            = (1ULL << 15),
 	IsOrWasScheduled      = (1ULL << 16),
+
+	// AyuGram calls the server's "no forwards" message flag AyuNoForwards.
+	// The upstream name is kept as an alias so code merged from upstream
+	// keeps compiling; both names refer to the same bit.
 	AyuNoForwards         = (1ULL << 17),
+	NoForwards            = AyuNoForwards,
+
 	InvertMedia           = (1ULL << 18),
 
 	// Needs to return back to inline mode.

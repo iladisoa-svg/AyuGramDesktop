@@ -250,6 +250,7 @@ AyuGram logic:
 | `history/history_widget.cpp`, `history/view/controls/history_view_compose_controls.cpp` | `_botMenu` is now `std::unique_ptr<BotMenuButton>`; stale `.button` accesses remained | changed to `_botMenu` / `_botMenu->width()` |
 | `ayu/utils/telegram_helpers.cpp` | the 7.4 scheme added `botInlineMessageWidget`, so two `match` chains became incomplete | added `MTPDbotInlineMessageWidget` handlers returning an empty `QString` |
 | `apiwrap.cpp` | `ApiWrap::forwardMessages` now returns `FullMsgId` in 7.4, while AyuGram's async full/intelligent forward branches still did a bare `return;` | both branches return `{}` (the async AyuGram path has no local message id yet; callers already ignore it) |
+| `data/data_types.h`, `history/history_item.cpp` | AyuGram renamed upstream's `MessageFlag::NoForwards` (bit 17) to `AyuNoForwards`, so the two uses that upstream v7.4.7 added in `HistoryItem::applySentMessage` produced `C2838`/`C2065` | the two uses now go through `MessageFlag::AyuNoForwards`, and the upstream name is kept as an alias of the same bit for code merged later |
 
 Build parallelism is now bounded in `scripts/ci/build-windows.ps1`: at most
 two project-level jobs, `CL_MPCount=1` and `_CL_=/MP1`, so `cl.exe` no longer
@@ -312,23 +313,42 @@ files and the link, which costs minutes rather than another three hours.
 hours, well inside the 350-minute job timeout, while a single-job build would
 risk exceeding it.
 
+The fourth full compile (`48875998253`, job `150304744745`) confirmed the
+pagefile fix: `C1060` disappeared completely, `apiwrap.cpp` and `mainwidget.cpp`
+compiled, and both the parallel build and the serial retry got past them only
+to stop on two real source errors:
+
+```
+history/history_item.cpp(2891,26): error C2838: 'NoForwards': illegal qualified name in member declaration
+history/history_item.cpp(2891,26): error C2065: 'NoForwards': undeclared identifier
+history/history_item.cpp(2893,27): error C2838: 'NoForwards': illegal qualified name in member declaration
+history/history_item.cpp(2893,27): error C2065: 'NoForwards': undeclared identifier
+```
+
+AyuGram renamed upstream's `MessageFlag::NoForwards` to
+`MessageFlag::AyuNoForwards` and stores the server `noforwards` bit there (see
+`history_item_helpers.cpp` and `ayu/features/forward/ayu_forward.cpp`).
+Upstream v7.4.7 added a block to `HistoryItem::applySentMessage` that sets
+`MessageFlag::NoForwards` from `data.is_noforwards()`; the merge adapted the
+other three upstream uses (`ephemeral_messages.cpp`, `forbidsForward()`,
+`isAyuNoForwards()`) but not these two. `NoForwards` is now an alias of the
+same bit and the two lines use `AyuNoForwards`, so both names are understood.
+
 ## Known limitations
 
 - No local compiler: the merge and the API adaptations were verified
   statically (symbols, includes, lang keys, styles) and through the fork CI,
   not by a local build.
 - The CI has not produced a complete `AyuGram.exe` yet. The third-party
-  library stage is proven (all 35 libraries build), caching is configured
-  correctly, and the third full compile (`48805782997`) went through all
-  2804 sources with only two `C1060` heap errors left, caused by the runner's
-  3 GB pagefile rather than by the code; the workflow now grows the pagefile on
-  both `C:` and `D:` and retries serially if a compile still runs out of
-  memory. Earlier runs already found and fixed stale `<ada.h>`, the `uint16`
-  flag overflow, lost copy-text helpers and forward declarations, the deleted
-  `intro_start` include, the new `elementGramReadLine` delegate method, the
-  `BotMenuButton` ownership change and the new `botInlineMessageWidget`
-  scheme type. Any remaining issues would be linker-stage problems, which the
-  runs have not reached yet.
+  library stage is proven (all 35 libraries build) and caching is configured
+  correctly. The fourth full compile (`48875998253`) is memory-clean (no
+  `C1060` after the pagefile fix) and found just the `MessageFlag::NoForwards`
+  rename, fixed above; the next run shows whether compilation and the link now
+  both complete. Earlier runs already found and fixed stale `<ada.h>`, the
+  `uint16` flag overflow, lost copy-text helpers and forward declarations, the
+  deleted `intro_start` include, the new `elementGramReadLine` delegate method,
+  the `BotMenuButton` ownership change and the new `botInlineMessageWidget`
+  scheme type.
 - `windows-2022` provides MSVC 14.44 and a recent Windows SDK, matching the
   documented requirements; if GitHub removes 14.44 from the image, switch the
   job to an image with Visual Studio 2026 and keep `-vcvars_ver=14.44`.
