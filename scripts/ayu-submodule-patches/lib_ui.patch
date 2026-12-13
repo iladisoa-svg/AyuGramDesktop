@@ -268,10 +268,10 @@ index 433128b8..84a89afe 100644
  boxButtonFont: font(boxFontSize semibold);
  defaultBoxButtonTextStyle: TextStyle(semiboldTextStyle) {
 diff --git a/ui/painter.h b/ui/painter.h
-index 22722295..b78fe91d 100644
+index 22722295..e8384666 100644
 --- a/ui/painter.h
 +++ b/ui/painter.h
-@@ -7,6 +7,7 @@
+@@ -7,9 +7,14 @@
  #pragma once
  
  #include "base/basic_types.h"
@@ -279,7 +279,14 @@ index 22722295..b78fe91d 100644
  
  #include <QtGui/QPainter>
  
-@@ -52,6 +53,94 @@ void DrawPixmapRight(
++namespace Ui::Text {
++struct SpoilerMess;
++} // namespace Ui::Text
++
+ namespace Ui {
+ 
+ void DrawTextLeft(
+@@ -52,6 +57,94 @@ void DrawPixmapRight(
  
  } // namespace Ui
  
