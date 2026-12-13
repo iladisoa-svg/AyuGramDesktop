@@ -3539,6 +3539,7 @@ void SessionController::cancelUploadLayer(not_null<HistoryItem*> item) {
 void SessionController::showSection(
 		std::shared_ptr<SectionMemento> memento,
 		const SectionShow &params) {
+	_storyBoostsRequired = params.storyBoostsRequired;
 	if (!params.thirdColumn
 		&& widget()->showSectionInExistingLayer(memento.get(), params)) {
 		return;
@@ -3547,6 +3548,7 @@ void SessionController::showSection(
 }
 
 void SessionController::showBackFromStack(const SectionShow &params) {
+	_storyBoostsRequired = params.storyBoostsRequired;
 	const auto bad = [&] {
 		// If we show a currently-being-destroyed topic, then
 		// skip it and show back one more.
@@ -4465,6 +4467,10 @@ QString SessionController::highlightControlId() const {
 
 bool SessionController::takeHighlightControlId(const QString &id) {
 	return _window->takeHighlightControlId(id);
+}
+
+bool SessionController::takeStoryBoostsRequired() {
+	return base::take(_storyBoostsRequired);
 }
 
 void SessionController::checkHighlightControl(

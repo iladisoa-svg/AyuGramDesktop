@@ -3165,12 +3165,7 @@ void HistoryItem::clearMediaAsExpired() {
 	auto &owner = _history->owner();
 	const auto wasServiceMessage = _isServiceMessage;
 	if (const auto document = media->document()) {
-		document->cancel();
-		if (const auto active = document->activeMediaView()) {
-			active->setBytes(QByteArray());
-		}
-		owner.cache().remove(document->cacheKey());
-		owner.cache().remove(document->goodThumbnailCacheKey());
+		document->clearLocalCache();
 
 		applyEditionToHistoryCleared();
 		_isServiceMessage = wasServiceMessage;
