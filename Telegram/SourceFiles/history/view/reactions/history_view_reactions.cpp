@@ -457,7 +457,7 @@ void InlineList::flipToRight() {
 }
 
 void InlineList::paint(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		int outerWidth,
 		const QRect &clip) const {
@@ -535,7 +535,12 @@ void InlineList::paint(
 				flipped ? 0 : bubbleSkip,
 				0,
 			});
-			paintSingleBg(p, fill, color, opacity);
+			p.setOpacity(opacity);
+			if (tags) {
+				paintTagBg(p, fill, color);
+			} else {
+				st->paintReactionBackground(p, fill, color);
+			}
 			if (inbubble && !chosen) {
 				p.setOpacity(bubbleProgress);
 			}
@@ -710,12 +715,10 @@ void InlineList::validateTagBg(const QColor &color) const {
 	_tagBg = PrepareTagBg(color, anim::with_alpha(color, TagDotAlpha()));
 }
 
-void InlineList::paintSingleBg(
-		Painter &p,
+void InlineList::paintTagBg(
+		QPainter &p,
 		const QRect &fill,
-		const QColor &color,
-		float64 opacity) const {
-	p.setOpacity(opacity);
+		const QColor &color) const {
 	if (!areTags()) {
 		const auto radius = AyuUserpic::ComputeRadiusF(fill.height());
 		p.setBrush(color);
@@ -855,7 +858,7 @@ void InlineList::resolveUserpicsImage(const Button &button) const {
 }
 
 void InlineList::paintCustomFrame(
-		Painter &p,
+		QPainter &p,
 		not_null<Ui::Text::CustomEmoji*> emoji,
 		QPoint innerTopLeft,
 		const PaintContext &context,
