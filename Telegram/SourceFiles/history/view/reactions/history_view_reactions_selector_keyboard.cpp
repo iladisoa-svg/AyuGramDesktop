@@ -17,6 +17,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/ui/context_menu/context_menu.h"
 
+#include "history/history.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 
