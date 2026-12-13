@@ -2354,8 +2354,6 @@ void Message::draw(QPainter &p, PaintContext context) const {
 		p.translate(-g.topLeft());
 	}
 
-	p.restore();
-
 	if (deletedFade < 1.) {
 		p.setOpacity(savedOpacityForDeleted);
 	}
