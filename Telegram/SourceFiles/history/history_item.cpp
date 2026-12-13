@@ -3162,7 +3162,6 @@ void HistoryItem::clearMediaAsExpired() {
 		return;
 	}
 
-	auto &owner = _history->owner();
 	const auto wasServiceMessage = _isServiceMessage;
 	if (const auto document = media->document()) {
 		document->clearLocalCache();
