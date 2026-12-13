@@ -98,9 +98,20 @@ try {
         "set _CL_=/MP1"
     ) | Set-Content -Path $envBat -Encoding ASCII
 
+    # prepare.py builds some libraries (libvpx, etc.) through nmake/msbuild
+    # makefiles that pass _CL_ straight to cl.exe; /MP1 there is treated as a
+    # source file named "MP1" and breaks the build. Keep the /MP workaround
+    # for the main CMake build only.
+    $baseEnvBat = Join-Path $env:TEMP "ayugram-vcvars64-base.cmd"
+    @(
+        "@echo off",
+        "call `"$vcvars`" $vcvarsArgs",
+        "if errorlevel 1 exit /b 1"
+    ) | Set-Content -Path $baseEnvBat -Encoding ASCII
+
     # 3. Download / build third-party libraries (Qt, FFmpeg, etc.).
     if (-not $SkipPrepare) {
-        Run-InEnv $envBat `
+        Run-InEnv $baseEnvBat `
             "`"$root\Telegram\build\prepare\win.bat`" silent" `
             "Preparing third-party libraries"
     } else {
