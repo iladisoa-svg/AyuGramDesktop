@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/animations.h"
 #include "ui/effects/premium_graphics.h"
 #include "ui/effects/premium_star_particles.h"
+#include "ui/effects/premium_stars_colored.h"
 #include "ui/text/text_entity.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
